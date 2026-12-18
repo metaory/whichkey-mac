@@ -1,6 +1,10 @@
-# WhichKey for macOS
-
-**Every shortcut on your Mac, one keypress away.**
+<div align="center">
+    <img src=".gitub/screenshot.png" alt="demo" height="128" />
+    <h4>WhichKey for macOS</h4>
+    <p>
+      Every shortcut on your Mac, one keypress away
+    </p>
+  </div>
 
 Press `⌘⌥/` and a panel lists the shortcuts on this Mac. Press `Esc`, or click outside the panel, to close it.
 
@@ -61,9 +65,9 @@ That builds and opens WhichKey in the current session. It does not copy the app 
 
 ## Use
 
-| Keys  | Action                                      |
-| ----- | ------------------------------------------- |
-| `⌘⌥/` | Open or close the panel                     |
+| Keys  | Action                                        |
+| ----- | --------------------------------------------- |
+| `⌘⌥/` | Open or close the panel                       |
 | `Esc` | Close it. Clicking outside the panel does too |
 
 Open it again after you change a shortcut. The sheet is read fresh every time, so you do not restart WhichKey.
@@ -87,3 +91,7 @@ Rows that differ only by the key are folded into one. `⌥1` through `⌥9` beco
 ## Change the hotkey
 
 The toggle is `⌘⌥/`. To use another combo, edit `hotkey` at the top of `main.swift`, then run `make install` again. Use `make run` instead if you have not installed it.
+
+## License
+
+[MIT](LICENSE)
