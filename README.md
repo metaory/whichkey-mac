@@ -1,5 +1,5 @@
 <div align="center">
-    <img src=".github/screenshot.jpg" alt="demo" height="128" />
+    <img src=".github/screenshot.jpg" alt="demo" height="80%" />
     <h4>WhichKey for macOS</h4>
     <p>
       Every shortcut on your Mac, one keypress away
