@@ -1,0 +1,120 @@
+:root {
+  --bg: oklch(0.18 0.03 280 / 0.94);
+  --fg: oklch(0.96 0.01 280);
+  --r: 1.25rem;
+  font: 13px/1.4 ui-rounded;
+}
+
+@property --h {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+html {
+  overflow: hidden;
+}
+
+body {
+  box-sizing: border-box;
+  height: 100vh;
+  margin: 0;
+  padding: 1.5rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 4px solid oklch(0.7 0.28 300);
+  border-radius: calc(var(--r) * 1.6);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+main {
+  columns: 24rem;
+  column-gap: 1.25rem;
+}
+
+section {
+  --h: calc(sibling-index() * 47);
+  --accent: oklch(0.78 0.24 var(--h));
+  break-inside: avoid;
+  margin-block-end: 1.25rem;
+  padding: 0.9rem 1rem;
+  border: 3px solid var(--accent);
+  border-radius: var(--r);
+  background: oklch(from var(--accent) 0.25 0.06 h / 0.6);
+  & h2 {
+    margin: 0 0 0.6rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    text-wrap: balance;
+  }
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.45rem 0.8rem;
+  margin: 0;
+}
+
+dt {
+  display: flex;
+  gap: 0.2rem;
+}
+
+kbd {
+  min-width: 1.1rem;
+  padding: 0.1rem 0.4rem;
+  text-align: center;
+  font: 600 0.85rem ui-rounded;
+  color: var(--fg);
+  background: oklch(from var(--accent) 0.35 0.1 h);
+  border: 2px solid oklch(from var(--accent) l c h / 0.7);
+  border-radius: 0.55rem;
+}
+
+dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+  &::before,
+  &::after {
+    flex: none;
+    padding: 0 0.45rem;
+    font-size: 0.7rem;
+    border-radius: 1rem;
+    color: oklch(0.15 0 0);
+  }
+  &::after {
+    content: attr(data-src);
+    order: 2;
+    margin-inline-start: auto;
+    background: var(--src);
+  }
+  &.shadow::before {
+    content: "!";
+    order: 1;
+    margin-inline-start: auto;
+    font-weight: 800;
+    background: oklch(0.75 0.25 30);
+  }
+  &.shadow::after {
+    margin-inline-start: 0;
+  }
+  &[data-src="mac"] {
+    --src: oklch(0.78 0.2 220);
+  }
+  &[data-src="skhd"] {
+    --src: oklch(0.8 0.25 145);
+  }
+  &[data-src="whichkey"] {
+    --src: oklch(0.82 0.2 85);
+  }
+  &[data-src="yabai"] {
+    --src: oklch(0.75 0.27 330);
+  }
+}
