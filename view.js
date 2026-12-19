@@ -68,10 +68,10 @@ const show = () => {
 };
 
 /** @param {{ symbolic?: object, userKeys?: object, skhd?: string, yabai?: string }} next */
-const render = (next) => {
+const render = (next, reset = true) => {
   raw = next;
-  page = 0;
   pages = decks(raw);
+  page = reset ? 0 : Math.min(page, pages.length - 1);
   show();
 };
 

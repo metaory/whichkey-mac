@@ -6,6 +6,8 @@ let hotkey = (key: kVK_ANSI_Slash, mods: cmdKey | optionKey, combo: "cmd + alt -
 let home = NSHomeDirectory()
 let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? "\(home)/.config"
 let bins = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
+let cacheDir = "\(home)/Library/Caches/dev.whichkey"
+let cachePath = "\(cacheDir)/payload.json"
 
 let read = { (path: String) in (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
 let exe = { (name: String) in bins.map { "\($0)/\(name)" }.first { FileManager.default.isExecutableFile(atPath: $0) } }
@@ -45,18 +47,39 @@ func payload() -> String {
   var seen = Set<String>()
   let mouse = ["mouse_modifier", "mouse_action1", "mouse_action2", "mouse_drop_action"]
   let yabaiBin = exe("yabai")
+  let skhdPath = first(["\(xdg)/skhd/skhdrc", "\(home)/.config/skhd/skhdrc", "\(home)/.skhdrc"])
+  let yabaiPath = first(["\(xdg)/yabai/yabairc", "\(home)/.config/yabai/yabairc", "\(home)/.yabairc"])
+  let liveMouse = live("yabai") && yabaiBin != nil ? mouse.map { ($0, query(yabaiBin!, $0)) }.filter { !$0.1.isEmpty } : []
   let raw: [String: Any] = [
     "hotkey": hotkey.combo,
     "symbolic": CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString) as? [String: Any] ?? [:],
     "userKeys": UserDefaults.standard.dictionary(forKey: "NSUserKeyEquivalents") ?? [:],
-    "hasSkhd": has("skhd"),
+    "hasSkhd": has("skhd") && !skhdPath.isEmpty,
     "hasYabai": has("yabai"),
-    "skhd": has("skhd") ? slurp(first(["\(xdg)/skhd/skhdrc", "\(home)/.config/skhd/skhdrc", "\(home)/.skhdrc"]), &seen) : "",
-    "yabai": has("yabai") ? read(first(["\(xdg)/yabai/yabairc", "\(home)/.config/yabai/yabairc", "\(home)/.yabairc"])) : "",
-    "yabaiLive": live("yabai") && yabaiBin != nil ? Dictionary(uniqueKeysWithValues: mouse.map { ($0, query(yabaiBin!, $0)) }) : [:],
+    "skhd": has("skhd") ? slurp(skhdPath, &seen) : "",
+    "yabai": has("yabai") ? read(yabaiPath) : "",
+    "yabaiLive": Dictionary(uniqueKeysWithValues: liveMouse),
   ]
-  guard JSONSerialization.isValidJSONObject(raw), let data = try? JSONSerialization.data(withJSONObject: raw) else { return "{}" }
+  guard JSONSerialization.isValidJSONObject(raw), let data = try? JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys]) else { return "{}" }
   return String(decoding: data, as: UTF8.self)
+}
+
+func loadCache() -> String {
+  let text = read(cachePath)
+  guard let data = text.data(using: .utf8), (try? JSONSerialization.jsonObject(with: data)) != nil else { return "" }
+  return text
+}
+
+func saveCache(_ json: String) {
+  try? FileManager.default.createDirectory(atPath: cacheDir, withIntermediateDirectories: true)
+  try? json.write(toFile: cachePath, atomically: true, encoding: .utf8)
+}
+
+var cached = loadCache()
+
+func remember(_ json: String) {
+  cached = json
+  saveCache(json)
 }
 
 final class Panel: NSPanel {
@@ -79,11 +102,28 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     panel.level = .floating
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     panel.delegate = self
+    refresh(false)
   }
 
   func toggle() { panel.isVisible ? hide() : show() }
 
   func hide() { panel.orderOut(nil) }
+
+  func paint(_ json: String, _ reset: Bool) {
+    web.evaluateJavaScript("render(\(json), \(reset))")
+  }
+
+  func refresh(_ showPanel: Bool) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      let next = payload()
+      DispatchQueue.main.async {
+        guard next != "{}" else { return }
+        let changed = next != cached
+        remember(next)
+        if showPanel && self.panel.isVisible && changed { self.paint(next, false) }
+      }
+    }
+  }
 
   func show() {
     let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main!
@@ -94,8 +134,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     bounds = NSRect(x: frame.midX - w / 2, y: frame.midY - h / 2, width: w, height: h)
     panel.alphaValue = 0
     panel.setFrame(bounds, display: true)
-    web.evaluateJavaScript("render(\(payload()))")
+    let hit = !cached.isEmpty
+    if !hit {
+      let next = payload()
+      if next != "{}" { remember(next) }
+    }
+    paint(cached.isEmpty ? "{}" : cached, true)
     panel.makeKeyAndOrderFront(nil)
+    if hit { refresh(true) }
   }
 
   func fit(_: [Double]) {

@@ -39,7 +39,7 @@ brew uninstall whichkey
 
 Clicking outside the panel also closes it.
 
-The panel refreshes each time it opens. Reopen it after changing a shortcut.
+Later opens show the last sheet, then refresh. Reopen it after changing a shortcut if the refresh has not landed yet.
 
 Each row shows its source. A red `!` marks a shortcut that replaced another binding. Hover the row to see the earlier binding.
 

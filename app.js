@@ -69,21 +69,38 @@ const userKeys = (map, { userKeys = {} }) =>
 const VERBS = {
   space: "move to space",
   display: "move to display",
-  toggle: "toggle",
-  layout: "space layout",
 };
+
+const TOGGLE = {
+  "zoom-parent": "parent zoom",
+  "zoom-fullscreen": "fullscreen zoom",
+  float: "floating",
+  sticky: "toggle sticky",
+};
+
+const LAYOUT = { float: "floating layout", bsp: "BSP layout" };
 
 const shell = (cmd) => {
   const svc = [...cmd.matchAll(/(\w+) --restart-service/g)].map(([, n]) => n);
-  return svc.length
-    ? `restart ${svc.join(" and ")}`
-    : cmd.replace(/\S*\//g, "").replace(/\s+/g, " ").trim();
+  const name = cmd.replace(/\S*\//g, "").replace(/\s+/g, " ").trim();
+  if (svc.length) return `restart ${svc.join(" and ")}`;
+  return name.includes(" ") ? name : `open ${name}`;
 };
 
 /** 'yabai -m window --focus west' -> 'focus window west' */
 const infer = (cmd) => {
   const [, dom, verb, arg = ""] = cmd.match(/yabai -m (\w+) --([\w-]+)\s*(\S*)/) ?? [];
-  return dom ? `${VERBS[verb] ?? `${verb} ${dom}`} ${arg.split(":")[0]}`.trim() : shell(cmd);
+  if (!dom) return shell(cmd);
+  if (verb === "toggle") return TOGGLE[arg] ?? `toggle ${arg}`;
+  if (verb === "balance") return "balance windows";
+  if (verb === "rotate") return "rotate space";
+  if (verb === "layout") return LAYOUT[arg] ?? `${arg} layout`;
+  if (verb === "resize") {
+    const [dir, ...delta] = arg.split(":");
+    const px = delta.map(Number).map(Math.abs).find(Boolean);
+    return px ? `resize ${px} ${dir}` : `resize window ${dir}`;
+  }
+  return `${VERBS[verb] ?? `${verb} ${dom}`} ${arg.split(":")[0]}`.trim();
 };
 
 const join = (text) => text.replace(/\\\n/g, " ");
@@ -91,7 +108,7 @@ const LINE = /^\s*(?:([\w,]+)\s*<\s*)?(.+?)\s*(?:->\s*)?(?::\s*(.+)|;\s*(\S+))\s
 
 /** nearest comment block above a binding names its group */
 const skhd = (map, { hasSkhd, skhd = "" }) =>
-  hasSkhd
+  hasSkhd && skhd
     ? join(skhd)
         .split("\n")
         .reduce(
