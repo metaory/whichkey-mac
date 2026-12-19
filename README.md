@@ -8,6 +8,8 @@
 
 Press `⌘⌥/` and a panel lists the shortcuts on this Mac. Press `Esc`, or click outside the panel, to close it.
 
+WhichKey is exclusive to macOS. The host is Swift with AppKit, Carbon hotkeys, and WKWebView.
+
 WhichKey only displays shortcuts. It never runs them.
 
 It works with or without [skhd](https://github.com/koekeishiya/skhd) and [yabai](https://github.com/koekeishiya/yabai). macOS shortcuts are always shown. skhd and yabai bindings are added only when their config files are on disk. Missing those tools changes nothing else: the hotkey, the panel, and the macOS list still work.

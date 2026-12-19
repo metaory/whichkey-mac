@@ -2,7 +2,7 @@
   --bg: oklch(0.18 0.03 280 / 0.94);
   --fg: oklch(0.96 0.01 280);
   --r: 1.25rem;
-  font: 13px/1.4 ui-rounded;
+  font: 13px / 1.4 ui-rounded;
 }
 
 @property --h {
@@ -68,6 +68,7 @@ kbd {
   min-width: 1.1rem;
   padding: 0.1rem 0.4rem;
   text-align: center;
+  align-content: center;
   font: 600 0.85rem ui-rounded;
   color: var(--fg);
   background: oklch(from var(--accent) 0.35 0.1 h);
