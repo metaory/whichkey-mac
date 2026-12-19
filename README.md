@@ -6,7 +6,7 @@
 
 Press `⌘⌥/` to open a panel of shortcuts on this Mac. Press `Esc` or click outside the panel to close it.
 
-WhichKey lists shortcuts and never runs them. macOS shortcuts are always shown. Bindings from [skhd](https://github.com/koekeishiya/skhd) and [yabai](https://github.com/koekeishiya/yabai) appear when those apps are configured.
+WhichKey lists shortcuts and never runs them. The first deck is daily bindings. Later decks list default macOS shortcuts. Bindings from [skhd](https://github.com/koekeishiya/skhd) and [yabai](https://github.com/koekeishiya/yabai) appear when those tools are installed.
 
 ## Install
 
@@ -31,10 +31,11 @@ brew uninstall whichkey
 
 ## Use
 
-| Keys  | Action                  |
-| ----- | ----------------------- |
-| `⌘⌥/` | Open or close the panel |
-| `Esc` | Close the panel         |
+| Keys    | Action                  |
+| ------- | ----------------------- |
+| `⌘⌥/`   | Open or close the panel |
+| `←` `→` | Previous or next deck   |
+| `Esc`   | Close the panel         |
 
 Clicking outside the panel also closes it.
 

@@ -2,7 +2,7 @@
   --bg: oklch(0.18 0.03 280 / 0.94);
   --fg: oklch(0.96 0.01 280);
   --r: 1.25rem;
-  font: 13px / 1.4 ui-rounded;
+  font: calc(100vw * 13 / 1920) / 1.4 ui-rounded;
 }
 
 @property --h {
@@ -11,66 +11,76 @@
   initial-value: 0;
 }
 
-html {
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
   overflow: hidden;
 }
 
 body {
   box-sizing: border-box;
-  height: 100vh;
-  margin: 0;
-  padding: 1.5rem;
   color: var(--fg);
   background: var(--bg);
-  border: 4px solid oklch(0.7 0.28 300);
-  border-radius: calc(var(--r) * 1.6);
-  overflow-y: auto;
-  scrollbar-width: none;
 }
 
 main {
   position: relative;
-  gap: 1.25rem;
+  width: 100%;
+  height: 100%;
 }
 
 section {
   --h: calc(sibling-index() * 47);
   --accent: oklch(0.78 0.24 var(--h));
   position: absolute;
-  width: max-content;
-  padding: 0.9rem 1rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.7rem 0.8rem;
+  overflow: hidden;
   border: 3px solid var(--accent);
   border-radius: var(--r);
   background: oklch(from var(--accent) 0.25 0.06 h / 0.6);
   & h2 {
-    margin: 0 0 0.6rem;
+    flex: none;
+    margin: 0 0 0.45rem;
     font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--accent);
-    text-wrap: balance;
-    contain: inline-size;
   }
 }
 
 dl {
   display: grid;
+  flex: 1;
   grid-template-columns: max-content 1fr;
+  align-content: space-between;
   align-items: center;
-  gap: 0.45rem 0.8rem;
+  gap: 0.35rem 0.7rem;
+  min-height: 0;
   margin: 0;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 dt {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.2rem;
 }
 
 kbd {
+  flex: none;
   min-width: 1.1rem;
   padding: 0.1rem 0.4rem;
   text-align: center;
   align-content: center;
+  white-space: nowrap;
   font: 600 0.85rem ui-rounded;
   color: var(--fg);
   background: oklch(from var(--accent) 0.35 0.1 h);

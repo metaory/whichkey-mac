@@ -1,4 +1,4 @@
-/** View: fold, format and render the merged sheet. */
+/** View: fold, format, deck switch, and render the merged sheet. */
 
 const head = (r) => r.label.split(" ").slice(0, -1).join(" ");
 const tail = (r) => r.label.split(" ").at(-1);
@@ -33,75 +33,113 @@ const kbds = (r) =>
 const shadow = (r) => (r.shadows ? ` class="shadow" title="overrides ${esc(r.shadows)}"` : "");
 const row = (r) => `<dt>${kbds(r)}</dt><dd data-src="${r.src}"${shadow(r)}>${esc(label(r))}</dd>`;
 const rows = (xs) => xs.reduce(fold, []).map(row).join("");
-const section = ([g, xs]) => `<section><h2>${esc(g)}</h2><dl>${rows(xs)}</dl></section>`;
+const title = (g) => g.split("\u200b")[0];
+const section = ([g, xs]) => `<section><h2>${esc(title(g))}</h2><dl>${rows(xs)}</dl></section>`;
 
-/** @param {{ symbolic?: object, userKeys?: object, skhd?: string, yabai?: string }} raw */
-const render = (raw) => {
-  const sheet = layers.reduce((m, f) => f(m, raw), new Map());
-  const groups = Object.groupBy(sheet.values(), (r) => r.group);
+let raw = {};
+let page = 0;
+let pages = [];
+
+const draw = (groups) => {
   document.querySelector("main").innerHTML = Object.entries(groups).map(section).join("");
-  fit();
+  return fit();
 };
 
-/** lowest, then leftmost, free corner for card c within width W, holes included */
-const slot = (gap, W) => (placed, c) => {
-  const hit = (x, y) => (r) =>
-    x < r.x + r.w + gap && r.x < x + c.w + gap && y < r.y + r.h + gap && r.y < y + c.h + gap;
-  const xs = [0, W - c.w, ...placed.flatMap((r) => [r.x, r.x + r.w + gap, r.x + r.w - c.w])];
-  const ys = [0, ...placed.map((r) => r.y + r.h + gap)];
-  const [x, y] = xs
-    .filter((x) => x >= 0 && x + c.w <= W)
-    .flatMap((x) => ys.map((y) => [x, y]))
-    .filter(([x, y]) => !placed.some(hit(x, y)))
-    .reduce((a, b) => (b[1] < a[1] || (b[1] === a[1] && b[0] < a[0]) ? b : a));
-  return [...placed, { ...c, x, y }];
+const spill = () =>
+  [...document.querySelector("main").children].find((el) => {
+    const dl = el.querySelector("dl");
+    return dl.scrollHeight > dl.clientHeight + 2;
+  });
+
+const show = () => {
+  const groups = pages[page] ?? {};
+  draw(groups);
+  const hot = spill();
+  const key = hot && Object.keys(groups)[[...hot.parentElement.children].indexOf(hot)];
+  const xs = groups[key];
+  if (!xs || xs.length < 2) return;
+  const mid = Math.ceil(xs.length / 2);
+  pages[page] = {
+    ...groups,
+    [key]: xs.slice(0, mid),
+    [`${title(key)}\u200b${Object.keys(groups).length}`]: xs.slice(mid),
+  };
+  show();
 };
 
-const extent = (rs) => ({
-  rs,
-  w: Math.max(...rs.map((r) => r.x + r.w)),
-  h: Math.max(...rs.map((r) => r.y + r.h)),
-});
+/** @param {{ symbolic?: object, userKeys?: object, skhd?: string, yabai?: string }} next */
+const render = (next) => {
+  raw = next;
+  page = 0;
+  pages = decks(raw);
+  show();
+};
 
-const ORDERS = [(c) => c.h, (c) => c.w, (c) => c.w * c.h];
-const STEPS = 32;
+const weight = (el) => el.querySelectorAll("dd").length + 2;
 
-/** try every order and width in the budget; smallest area that fits, else shortest */
-const pack = (cards, gap, bw, bh) => {
-  const min = Math.max(...cards.map((c) => c.w));
-  const widths = Array.from(
-    { length: STEPS + 1 },
-    (_, i) => min + (Math.max(bw - min, 0) * i) / STEPS,
+const cut = (cards) => {
+  const total = cards.reduce((s, c) => s + c.weight, 0);
+  const pick = cards.slice(1).reduce(
+    (best, _, i) => {
+      const n = i + 1;
+      const sum = cards.slice(0, n).reduce((s, c) => s + c.weight, 0);
+      return Math.abs(sum - total / 2) < Math.abs(best.sum - total / 2) ? { n, sum } : best;
+    },
+    { n: 1, sum: cards[0].weight },
   );
-  const cost = (p) => (p.h > bh ? 1e12 + p.h : p.w * p.h);
-  return ORDERS.flatMap((k) => {
-    const sorted = cards.toSorted((a, b) => k(b) - k(a));
-    return widths.map((W) => extent(sorted.reduce(slot(gap, W), [])));
-  }).reduce((a, b) => (cost(b) < cost(a) ? b : a));
+  return [cards.slice(0, pick.n), cards.slice(pick.n), pick.sum / total];
 };
 
-/** pack the cards inside the viewport, then post the sheet size, body padding and border included */
+/** split the canvas by group weight so tiles reach every edge */
+const slice = (cards, x, y, w, h, gap) => {
+  if (cards.length < 2) return cards.map((c) => ({ el: c.el, x, y, w, h }));
+  const [left, right, ratio] = cut(cards);
+  const share = Math.min(0.68, Math.max(0.32, ratio));
+  const minL = Math.max(...left.map((c) => c.minW));
+  const minR = Math.max(...right.map((c) => c.minW));
+  const canRow = w >= minL + minR + gap;
+  if (
+    canRow &&
+    (w >= h ||
+      h < Math.max(...left.map((c) => c.minH)) + Math.max(...right.map((c) => c.minH)) + gap)
+  ) {
+    const lw = Math.min(w - gap - minR, Math.max(minL, (w - gap) * share));
+    return [
+      ...slice(left, x, y, lw, h, gap),
+      ...slice(right, x + lw + gap, y, w - lw - gap, h, gap),
+    ];
+  }
+  const lh = (h - gap) * share;
+  return [...slice(left, x, y, w, lh, gap), ...slice(right, x, y + lh + gap, w, h - lh - gap, gap)];
+};
+
 const fit = () => {
   const main = document.querySelector("main");
-  const s = getComputedStyle(document.body);
-  const edge = 2 * (parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth));
-  const size = (el) => el.getBoundingClientRect();
+  const gap = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.5;
+  [...main.children].map((el) => Object.assign(el.style, { width: "max-content", height: "auto" }));
   const cards = [...main.children].map((el) => ({
     el,
-    w: Math.ceil(size(el).width),
-    h: Math.ceil(size(el).height),
+    weight: weight(el),
+    minW: Math.ceil(el.getBoundingClientRect().width),
+    minH: Math.ceil(el.getBoundingClientRect().height),
   }));
-  const gap = parseFloat(getComputedStyle(main).rowGap);
-  const { rs, w, h } = cards.length
-    ? pack(cards, gap, innerWidth - edge, innerHeight - edge)
-    : { rs: [], w: 0, h: 0 };
-  rs.map(({ el, x, y }) => (el.style.translate = `${x}px ${y}px`));
-  Object.assign(main.style, { width: `${w}px`, height: `${h}px` });
-  globalThis.webkit?.messageHandlers.fit.postMessage([w + edge, h + edge]);
+  slice(cards, 0, 0, innerWidth, innerHeight, gap).map(({ el, x, y, w, h }) =>
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }),
+  );
+  globalThis.webkit?.messageHandlers.fit.postMessage([innerWidth, innerHeight]);
 };
 
-const close = (e) => e.key === "Escape" && globalThis.webkit?.messageHandlers.hide.postMessage(0);
+const onkey = (e) => {
+  if (e.key === "Escape") return globalThis.webkit?.messageHandlers.hide.postMessage(0);
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  page = Math.max(0, Math.min(pages.length - 1, page + (e.key === "ArrowRight" ? 1 : -1)));
+  show();
+};
 
-addEventListener("keydown", close);
-
+addEventListener("keydown", onkey);
+addEventListener("resize", () => {
+  pages = decks(raw);
+  page = Math.min(page, pages.length - 1);
+  show();
+});
 render({});

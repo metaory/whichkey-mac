@@ -3,18 +3,57 @@ import Carbon.HIToolbox
 import WebKit
 
 let hotkey = (key: kVK_ANSI_Slash, mods: cmdKey | optionKey, combo: "cmd + alt - /")
+let home = NSHomeDirectory()
+let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? "\(home)/.config"
+let bins = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
 
-let read = { (paths: [String]) in
-  paths.lazy.compactMap { try? String(contentsOfFile: "\(NSHomeDirectory())/\($0)", encoding: .utf8) }.first ?? ""
+let read = { (path: String) in (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
+let exe = { (name: String) in bins.map { "\($0)/\(name)" }.first { FileManager.default.isExecutableFile(atPath: $0) } }
+let live = { (name: String) in NSWorkspace.shared.runningApplications.contains { $0.executableURL?.lastPathComponent == name } }
+let has = { (name: String) in exe(name) != nil || live(name) }
+
+func first(_ paths: [String]) -> String { paths.first { FileManager.default.fileExists(atPath: $0) } ?? "" }
+
+func slurp(_ path: String, _ seen: inout Set<String>) -> String {
+  let real = (path as NSString).standardizingPath
+  guard !path.isEmpty, seen.insert(real).inserted else { return "" }
+  let text = read(real)
+  let dir = (real as NSString).deletingLastPathComponent
+  let loads = text.split(separator: "\n").compactMap { line -> String? in
+    let t = line.trimmingCharacters(in: .whitespaces)
+    guard t.hasPrefix(".load") else { return nil }
+    let name = t.dropFirst(5).trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    return name.hasPrefix("/") ? name : "\(dir)/\(name)"
+  }
+  return ([text] + loads.map { slurp($0, &seen) }).joined(separator: "\n")
+}
+
+func query(_ bin: String, _ key: String) -> String {
+  let p = Process()
+  let out = Pipe()
+  p.executableURL = URL(fileURLWithPath: bin)
+  p.arguments = ["-m", "config", key]
+  p.standardOutput = out
+  p.standardError = FileHandle.nullDevice
+  guard (try? p.run()) != nil else { return "" }
+  p.waitUntilExit()
+  return String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 }
 
 func payload() -> String {
+  var seen = Set<String>()
+  let mouse = ["mouse_modifier", "mouse_action1", "mouse_action2", "mouse_drop_action"]
+  let yabaiBin = exe("yabai")
   let raw: [String: Any] = [
     "hotkey": hotkey.combo,
     "symbolic": CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString) as? [String: Any] ?? [:],
     "userKeys": UserDefaults.standard.dictionary(forKey: "NSUserKeyEquivalents") ?? [:],
-    "skhd": read([".config/skhd/skhdrc", ".skhdrc"]),
-    "yabai": read([".config/yabai/yabairc", ".yabairc"]),
+    "hasSkhd": has("skhd"),
+    "hasYabai": has("yabai"),
+    "skhd": has("skhd") ? slurp(first(["\(xdg)/skhd/skhdrc", "\(home)/.config/skhd/skhdrc", "\(home)/.skhdrc"]), &seen) : "",
+    "yabai": has("yabai") ? read(first(["\(xdg)/yabai/yabairc", "\(home)/.config/yabai/yabairc", "\(home)/.yabairc"])) : "",
+    "yabaiLive": live("yabai") && yabaiBin != nil ? Dictionary(uniqueKeysWithValues: mouse.map { ($0, query(yabaiBin!, $0)) }) : [:],
   ]
   guard JSONSerialization.isValidJSONObject(raw), let data = try? JSONSerialization.data(withJSONObject: raw) else { return "{}" }
   return String(decoding: data, as: UTF8.self)
@@ -48,17 +87,20 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   func show() {
     let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main!
-    bounds = screen.visibleFrame.insetBy(dx: 16, dy: 16)
+    let frame = screen.visibleFrame
+    let wide = frame.width / frame.height > 16.0 / 9.0
+    let w = wide ? frame.height * 16.0 / 9.0 : frame.width
+    let h = wide ? frame.height : frame.width * 9.0 / 16.0
+    bounds = NSRect(x: frame.midX - w / 2, y: frame.midY - h / 2, width: w, height: h)
     panel.alphaValue = 0
     panel.setFrame(bounds, display: true)
     web.evaluateJavaScript("render(\(payload()))")
     panel.makeKeyAndOrderFront(nil)
   }
 
-  func fit(_ size: [Double]) {
+  func fit(_: [Double]) {
     guard panel.isVisible else { return }
-    let w = min(ceil(size.first ?? .infinity), bounds.width), h = min(ceil(size.last ?? .infinity), bounds.height)
-    panel.setFrame(NSRect(x: bounds.midX - w / 2, y: bounds.midY - h / 2, width: w, height: h), display: true)
+    panel.setFrame(bounds, display: true)
     panel.alphaValue = 1
   }
 
