@@ -29,14 +29,15 @@ body {
 }
 
 main {
-  display: grid-lanes;
-  grid-template-columns: repeat(auto-fit, 24rem);
+  position: relative;
   gap: 1.25rem;
 }
 
 section {
   --h: calc(sibling-index() * 47);
   --accent: oklch(0.78 0.24 var(--h));
+  position: absolute;
+  width: max-content;
   padding: 0.9rem 1rem;
   border: 3px solid var(--accent);
   border-radius: var(--r);
@@ -48,12 +49,14 @@ section {
     letter-spacing: 0.06em;
     color: var(--accent);
     text-wrap: balance;
+    contain: inline-size;
   }
 }
 
 dl {
   display: grid;
   grid-template-columns: max-content 1fr;
+  align-items: center;
   gap: 0.45rem 0.8rem;
   margin: 0;
 }
@@ -80,7 +83,7 @@ dd {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   &::before,
   &::after {
     flex: none;

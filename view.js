@@ -43,14 +43,61 @@ const render = (raw) => {
   fit();
 };
 
-/** post the packed sheet size, body padding and border included */
+/** lowest, then leftmost, free corner for card c within width W, holes included */
+const slot = (gap, W) => (placed, c) => {
+  const hit = (x, y) => (r) =>
+    x < r.x + r.w + gap && r.x < x + c.w + gap && y < r.y + r.h + gap && r.y < y + c.h + gap;
+  const xs = [0, W - c.w, ...placed.flatMap((r) => [r.x, r.x + r.w + gap, r.x + r.w - c.w])];
+  const ys = [0, ...placed.map((r) => r.y + r.h + gap)];
+  const [x, y] = xs
+    .filter((x) => x >= 0 && x + c.w <= W)
+    .flatMap((x) => ys.map((y) => [x, y]))
+    .filter(([x, y]) => !placed.some(hit(x, y)))
+    .reduce((a, b) => (b[1] < a[1] || (b[1] === a[1] && b[0] < a[0]) ? b : a));
+  return [...placed, { ...c, x, y }];
+};
+
+const extent = (rs) => ({
+  rs,
+  w: Math.max(...rs.map((r) => r.x + r.w)),
+  h: Math.max(...rs.map((r) => r.y + r.h)),
+});
+
+const ORDERS = [(c) => c.h, (c) => c.w, (c) => c.w * c.h];
+const STEPS = 32;
+
+/** try every order and width in the budget; smallest area that fits, else shortest */
+const pack = (cards, gap, bw, bh) => {
+  const min = Math.max(...cards.map((c) => c.w));
+  const widths = Array.from(
+    { length: STEPS + 1 },
+    (_, i) => min + (Math.max(bw - min, 0) * i) / STEPS,
+  );
+  const cost = (p) => (p.h > bh ? 1e12 + p.h : p.w * p.h);
+  return ORDERS.flatMap((k) => {
+    const sorted = cards.toSorted((a, b) => k(b) - k(a));
+    return widths.map((W) => extent(sorted.reduce(slot(gap, W), [])));
+  }).reduce((a, b) => (cost(b) < cost(a) ? b : a));
+};
+
+/** pack the cards inside the viewport, then post the sheet size, body padding and border included */
 const fit = () => {
   const main = document.querySelector("main");
-  const { left, height } = main.getBoundingClientRect();
-  const right = Math.max(...[...main.children].map((e) => e.getBoundingClientRect().right));
   const s = getComputedStyle(document.body);
   const edge = 2 * (parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth));
-  globalThis.webkit?.messageHandlers.fit.postMessage([right - left + edge, height + edge]);
+  const size = (el) => el.getBoundingClientRect();
+  const cards = [...main.children].map((el) => ({
+    el,
+    w: Math.ceil(size(el).width),
+    h: Math.ceil(size(el).height),
+  }));
+  const gap = parseFloat(getComputedStyle(main).rowGap);
+  const { rs, w, h } = cards.length
+    ? pack(cards, gap, innerWidth - edge, innerHeight - edge)
+    : { rs: [], w: 0, h: 0 };
+  rs.map(({ el, x, y }) => (el.style.translate = `${x}px ${y}px`));
+  Object.assign(main.style, { width: `${w}px`, height: `${h}px` });
+  globalThis.webkit?.messageHandlers.fit.postMessage([w + edge, h + edge]);
 };
 
 const close = (e) => e.key === "Escape" && globalThis.webkit?.messageHandlers.hide.postMessage(0);
