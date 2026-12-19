@@ -1,7 +1,7 @@
 class Whichkey < Formula
   desc "Show the keyboard shortcuts on this Mac"
   homepage "https://github.com/metaory/whichkey-mac"
-  head "https://github.com/metaory/whichkey-mac.git", branch: "main"
+  head "https://github.com/metaory/whichkey-mac.git", branch: "master"
 
   depends_on :macos
 
