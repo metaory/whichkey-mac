@@ -24,11 +24,11 @@ xcode-select --install
 
 ### Homebrew
 
-The formula builds from git `HEAD`, so install with `--HEAD`. The two-argument tap is required because the repository is not named `homebrew-whichkey-mac`.
+The formula builds the latest release. Add `--HEAD` to build from `master`. The two-argument tap is required because the repository is not named `homebrew-whichkey-mac`.
 
 ```sh
 brew tap metaory/whichkey-mac https://github.com/metaory/whichkey-mac
-brew install --HEAD metaory/whichkey-mac/whichkey
+brew install metaory/whichkey-mac/whichkey
 brew services start whichkey
 ```
 

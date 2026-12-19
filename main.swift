@@ -27,10 +27,11 @@ final class Panel: NSPanel {
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler {
   let panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
   let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+  var bounds = NSRect.zero
 
   func applicationDidFinishLaunching(_: Notification) {
     let dir = Bundle.main.resourceURL!.appending(path: "web")
-    web.configuration.userContentController.add(self, name: "hide")
+    ["hide", "fit"].forEach { web.configuration.userContentController.add(self, name: $0) }
     web.setValue(false, forKey: "drawsBackground")
     web.loadFileURL(dir.appending(path: "index.html"), allowingReadAccessTo: dir)
     panel.contentView = web
@@ -47,15 +48,25 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   func show() {
     let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main!
-    let f = screen.visibleFrame
-    panel.setFrame(f.insetBy(dx: f.width * 0.1, dy: f.height * 0.1), display: true)
+    bounds = screen.visibleFrame.insetBy(dx: 16, dy: 16)
+    panel.alphaValue = 0
+    panel.setFrame(bounds, display: true)
     web.evaluateJavaScript("render(\(payload()))")
     panel.makeKeyAndOrderFront(nil)
   }
 
+  func fit(_ size: [Double]) {
+    guard panel.isVisible else { return }
+    let w = min(ceil(size.first ?? .infinity), bounds.width), h = min(ceil(size.last ?? .infinity), bounds.height)
+    panel.setFrame(NSRect(x: bounds.midX - w / 2, y: bounds.midY - h / 2, width: w, height: h), display: true)
+    panel.alphaValue = 1
+  }
+
   func windowDidResignKey(_: Notification) { hide() }
 
-  func userContentController(_: WKUserContentController, didReceive _: WKScriptMessage) { hide() }
+  func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
+    message.name == "fit" ? fit(message.body as? [Double] ?? []) : hide()
+  }
 }
 
 let app = App()

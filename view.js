@@ -3,9 +3,11 @@
 const head = (r) => r.label.split(" ").slice(0, -1).join(" ");
 const tail = (r) => r.label.split(" ").at(-1);
 const flat = (r) => `${r.src}${r.mods.join("")}${head(r)}`;
-const twin = (a, b) => a && head(b) && flat(a) === flat(b);
+const SERIES = /^[HJKL1-9←→↑↓]$/;
+const twin = (a, b) =>
+  a && head(b) && SERIES.test(a.key) && SERIES.test(b.key) && flat(a) === flat(b);
 
-/** fold rows differing only in key: h/j/k/l, 1..9 */
+/** fold rows differing only in a series key: h/j/k/l, 1..9, arrows */
 const fold = (acc, r) => {
   const last = acc.at(-1);
   const merged = twin(last, r) && {
@@ -38,6 +40,17 @@ const render = (raw) => {
   const sheet = layers.reduce((m, f) => f(m, raw), new Map());
   const groups = Object.groupBy(sheet.values(), (r) => r.group);
   document.querySelector("main").innerHTML = Object.entries(groups).map(section).join("");
+  fit();
+};
+
+/** post the packed sheet size, body padding and border included */
+const fit = () => {
+  const main = document.querySelector("main");
+  const { left, height } = main.getBoundingClientRect();
+  const right = Math.max(...[...main.children].map((e) => e.getBoundingClientRect().right));
+  const s = getComputedStyle(document.body);
+  const edge = 2 * (parseFloat(s.paddingTop) + parseFloat(s.borderTopWidth));
+  globalThis.webkit?.messageHandlers.fit.postMessage([right - left + edge, height + edge]);
 };
 
 const close = (e) => e.key === "Escape" && globalThis.webkit?.messageHandlers.hide.postMessage(0);

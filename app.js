@@ -44,9 +44,8 @@ const symbolic = (map, { symbolic = {} }) =>
   MAC.filter(([s]) => symbolic[s]).reduce((m, [s, keys, label, group]) => {
     const { enabled, value } = symbolic[s];
     m.delete(id(combo(keys)));
-    return enabled && value?.parameters
-      ? put(m, { ...decode(value.parameters), label, group, src: "mac" })
-      : m;
+    const at = value?.parameters ? decode(value.parameters) : combo(keys);
+    return enabled ? put(m, { ...at, label, group, src: "mac" }) : m;
   }, map);
 
 const UK = { "@": "⌘", "~": "⌥", "^": "⌃", $: "⇧" };
@@ -64,14 +63,23 @@ const userKeys = (map, { userKeys = {} }) =>
     map,
   );
 
-const VERBS = { space: "move to space", display: "move to display", toggle: "toggle" };
+const VERBS = {
+  space: "move to space",
+  display: "move to display",
+  toggle: "toggle",
+  layout: "space layout",
+};
+
+/** 'yabai --restart-service; skhd --restart-service' -> 'restart yabai and skhd' */
+const shell = (cmd) => {
+  const svc = [...cmd.matchAll(/(\w+) --restart-service/g)].map(([, n]) => n);
+  return svc.length ? `restart ${svc.join(" and ")}` : cmd.replace(/\S*\//g, "");
+};
 
 /** 'yabai -m window --focus west' -> 'focus window west' */
 const infer = (cmd) => {
   const [, dom, verb, arg = ""] = cmd.match(/yabai -m (\w+) --([\w-]+)\s*(\S*)/) ?? [];
-  return dom
-    ? `${VERBS[verb] ?? `${verb} ${dom}`} ${arg.split(":")[0]}`.trim()
-    : cmd.replace(/\S*\//g, "");
+  return dom ? `${VERBS[verb] ?? `${verb} ${dom}`} ${arg.split(":")[0]}`.trim() : shell(cmd);
 };
 
 const LINE = /^\s*(?:[\w,]+\s*<\s*)?([^:#]+?)\s*:\s*(.+)$/;
@@ -95,6 +103,7 @@ const skhd = (map, { skhd = "" }) =>
 const MOUSE = [
   ["mouse_action1", "move", "drag"],
   ["mouse_action2", "resize", "right drag"],
+  ["mouse_drop_action", "swap", "drop"],
 ];
 
 const yabai = (map, { yabai = "" }) => {

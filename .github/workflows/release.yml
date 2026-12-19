@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    name: Release
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Bump version
+        id: version
+        run: |
+          last=$(git tag -l 'v*' --sort=-v:refname | head -1)
+          v=${last:-v0.0.0}
+          echo "tag=${v%.*}.$((${v##*.} + 1))" >> "$GITHUB_OUTPUT"
+
+      - name: Create tag
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git tag -a "$TAG" -m "$TAG"
+          git push origin "$TAG"
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+
+      - name: Publish release
+        run: gh release create "$TAG" --verify-tag --generate-notes
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+
+      - name: Hash tarball
+        id: hash
+        run: echo "sha=$(curl -fsSL "$URL" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        env:
+          URL: ${{ github.server_url }}/${{ github.repository }}/archive/refs/tags/${{ steps.version.outputs.tag }}.tar.gz
+
+      - name: Pin formula
+        run: |
+          sed -i -e '/^  \(url\|sha256\) /d' \
+            -e "/^  license /i\\  url \"$URL\"\n  sha256 \"$SHA\"" Formula/whichkey.rb
+        env:
+          URL: ${{ github.server_url }}/${{ github.repository }}/archive/refs/tags/${{ steps.version.outputs.tag }}.tar.gz
+          SHA: ${{ steps.hash.outputs.sha }}
+
+      - name: Publish formula
+        run: |
+          git commit -am "whichkey $TAG [skip release]"
+          git push origin HEAD:master
+        env:
+          TAG: ${{ steps.version.outputs.tag }}

@@ -29,15 +29,14 @@ body {
 }
 
 main {
-  columns: 24rem;
-  column-gap: 1.25rem;
+  display: grid-lanes;
+  grid-template-columns: repeat(auto-fit, 24rem);
+  gap: 1.25rem;
 }
 
 section {
   --h: calc(sibling-index() * 47);
   --accent: oklch(0.78 0.24 var(--h));
-  break-inside: avoid;
-  margin-block-end: 1.25rem;
   padding: 0.9rem 1rem;
   border: 3px solid var(--accent);
   border-radius: var(--r);
