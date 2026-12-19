@@ -3,7 +3,7 @@
   --fg: oklch(0.96 0.01 280);
   --r: 1.25rem;
   --mono: "MonaspiceKr Nerd Font Mono", "SF Mono", ui-monospace, Menlo, monospace;
-  font: 500 calc(100vw * 13 / 1920) / 1.4 var(--mono);
+  font: 500 1rem / 1.3 var(--mono);
 }
 
 @property --h {
@@ -60,7 +60,7 @@ dl {
   display: grid;
   flex: 1;
   grid-template-columns: max-content 1fr;
-  align-content: space-between;
+  align-content: start;
   align-items: center;
   gap: 0.28rem 0.55rem;
   min-height: 0;

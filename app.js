@@ -66,42 +66,52 @@ const userKeys = (map, { userKeys = {} }) =>
     map,
   );
 
-const VERBS = {
-  space: "move to space",
-  display: "move to display",
+const VERBS = { space: "move", display: "move display" };
+
+const DIRS = {
+  west: "←",
+  east: "→",
+  north: "↑",
+  south: "↓",
+  left: "←",
+  right: "→",
+  top: "↑",
+  bottom: "↓",
 };
 
-const TOGGLE = {
-  "zoom-parent": "parent zoom",
-  "zoom-fullscreen": "fullscreen zoom",
-  float: "floating",
-  sticky: "toggle sticky",
-};
+const dir = (a) => DIRS[a] ?? a;
 
-const LAYOUT = { float: "floating layout", bsp: "BSP layout" };
+const TOGGLE = { "zoom-fullscreen": "zoom full" };
 
 const shell = (cmd) => {
   const svc = [...cmd.matchAll(/(\w+) --restart-service/g)].map(([, n]) => n);
   const name = cmd.replace(/\S*\//g, "").replace(/\s+/g, " ").trim();
-  if (svc.length) return `restart ${svc.join(" and ")}`;
+  if (svc.length) return `restart ${svc.join(" ")}`;
   return name.includes(" ") ? name : `open ${name}`;
 };
 
-/** 'yabai -m window --focus west' -> 'focus window west' */
+/** 'yabai -m window --focus west' -> 'focus ←' */
 const infer = (cmd) => {
   const [, dom, verb, arg = ""] = cmd.match(/yabai -m (\w+) --([\w-]+)\s*(\S*)/) ?? [];
   if (!dom) return shell(cmd);
-  if (verb === "toggle") return TOGGLE[arg] ?? `toggle ${arg}`;
-  if (verb === "balance") return "balance windows";
-  if (verb === "rotate") return "rotate space";
-  if (verb === "layout") return LAYOUT[arg] ?? `${arg} layout`;
+  if (verb === "toggle") return TOGGLE[arg] ?? arg.replaceAll("-", " ");
+  if (verb === "layout") return `layout ${arg}`;
   if (verb === "resize") {
-    const [dir, ...delta] = arg.split(":");
+    const [side, ...delta] = arg.split(":");
     const px = delta.map(Number).map(Math.abs).find(Boolean);
-    return px ? `resize ${px} ${dir}` : `resize window ${dir}`;
+    return ["resize", px, dir(side)].filter(Boolean).join(" ");
   }
-  return `${VERBS[verb] ?? `${verb} ${dom}`} ${arg.split(":")[0]}`.trim();
+  return `${VERBS[verb] ?? verb} ${dir(arg.split(":")[0])}`.trim();
 };
+
+const FILLER = /\b(?:a|an|the|its|current|new|to|through|into|in|of|on)\s+/gi;
+
+/** '# Move a window through the BSP tree without swapping...' -> 'Move window BSP tree' */
+const brief = (note) =>
+  note
+    .split(/[.(]|\s(?:and|with|without|after|using|for)\s/)[0]
+    .replace(FILLER, "")
+    .trim();
 
 const join = (text) => text.replace(/\\\n/g, " ");
 const LINE = /^\s*(?:([\w,]+)\s*<\s*)?(.+?)\s*(?:->\s*)?(?::\s*(.+)|;\s*(\S+))\s*$/;
@@ -115,7 +125,7 @@ const skhd = (map, { hasSkhd, skhd = "" }) =>
           ([m, group, inNote], line) => {
             if (/^\s*\./.test(line) || /^\s*$/.test(line)) return [m, group, false];
             const note = line.match(/^\s*#\s*(.+)/)?.[1];
-            if (note) return [m, inNote ? group : note.split(/[.(]/)[0].trim(), true];
+            if (note) return [m, inNote ? group : brief(note), true];
             const [, mode, keys, cmd, next] = line.match(LINE) ?? [];
             const label = next
               ? `mode ${next}`
@@ -147,16 +157,16 @@ const yabai = (map, { hasYabai, yabai = "", yabaiLive = {} }) => {
     group: "Mouse",
     src: "yabai",
   };
-  const act = (m, [k, def, cap]) => put(m, { ...mouse, key: cap, label: `${cfg(k, def)} window` });
+  const act = (m, [k, def, cap]) => put(m, { ...mouse, key: cap, label: cfg(k, def) });
   return hasYabai ? MOUSE.reduce(act, map) : map;
 };
 
 const whichkey = (map, { hotkey = "cmd + alt - /" }) =>
   [
-    [hotkey, "toggle cheatsheet"],
+    [hotkey, "toggle"],
     ["escape", "close"],
-    ["left", "previous deck"],
-    ["right", "next deck"],
+    ["left", "prev"],
+    ["right", "next"],
   ].reduce(
     (m, [keys, label]) => put(m, { ...combo(keys), label, group: "WhichKey", src: "whichkey" }),
     map,

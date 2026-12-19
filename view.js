@@ -21,7 +21,8 @@ const fold = (acc, r) => {
 };
 
 const range = (xs) => xs.length > 2 && xs.every((x, i) => +x === +xs[0] + i);
-const span = (xs) => (range(xs) ? `${xs[0]}…${xs.at(-1)}` : xs.join("/"));
+const arrows = (xs) => xs.every((x) => /^[←→↑↓]$/.test(x));
+const span = (xs) => (range(xs) ? `${xs[0]}…${xs.at(-1)}` : xs.join(arrows(xs) ? "" : "/"));
 const label = (r) => (r.keys.length > 1 ? `${head(r)} ${span(r.args)}` : r.label);
 const caps = (r) => [...r.mods, ...(range(r.keys) ? [span(r.keys)] : r.keys)];
 
@@ -40,16 +41,24 @@ let raw = {};
 let page = 0;
 let pages = [];
 
-const draw = (groups) => {
-  document.querySelector("main").innerHTML = Object.entries(groups).map(section).join("");
-  return fit();
-};
-
 const spill = () =>
   [...document.querySelector("main").children].find((el) => {
     const dl = el.querySelector("dl");
-    return dl.scrollHeight > dl.clientHeight + 2;
+    return dl.scrollHeight > dl.clientHeight + 2 || dl.scrollWidth > dl.clientWidth + 2;
   });
+
+/** largest root font, from 1/60 of the width down to 1/150, where every card fits */
+const grow = (px = innerWidth / 60) => {
+  document.documentElement.style.fontSize = `${px}px`;
+  fit();
+  return spill() && px > innerWidth / 150 ? grow(px * 0.94) : px;
+};
+
+const draw = (groups) => {
+  document.querySelector("main").innerHTML = Object.entries(groups).map(section).join("");
+  grow();
+  globalThis.webkit?.messageHandlers.fit.postMessage([innerWidth, innerHeight]);
+};
 
 const show = () => {
   const groups = pages[page] ?? {};
@@ -75,8 +84,6 @@ const render = (next, reset = true) => {
   show();
 };
 
-const weight = (el) => el.querySelectorAll("dd").length + 2;
-
 const cut = (cards) => {
   const total = cards.reduce((s, c) => s + c.weight, 0);
   const pick = cards.slice(1).reduce(
@@ -94,22 +101,22 @@ const cut = (cards) => {
 const slice = (cards, x, y, w, h, gap) => {
   if (cards.length < 2) return cards.map((c) => ({ el: c.el, x, y, w, h }));
   const [left, right, ratio] = cut(cards);
-  const share = Math.min(0.68, Math.max(0.32, ratio));
-  const minL = Math.max(...left.map((c) => c.minW));
-  const minR = Math.max(...right.map((c) => c.minW));
+  const most = (xs, k) => Math.max(...xs.map((c) => c[k]));
+  const [minL, minR, topL, topR] = [
+    most(left, "minW"),
+    most(right, "minW"),
+    most(left, "minH"),
+    most(right, "minH"),
+  ];
   const canRow = w >= minL + minR + gap;
-  if (
-    canRow &&
-    (w >= h ||
-      h < Math.max(...left.map((c) => c.minH)) + Math.max(...right.map((c) => c.minH)) + gap)
-  ) {
-    const lw = Math.min(w - gap - minR, Math.max(minL, (w - gap) * share));
+  if (canRow && (w >= h || h < topL + topR + gap)) {
+    const lw = Math.min(w - gap - minR, Math.max(minL, (w - gap) * ratio));
     return [
       ...slice(left, x, y, lw, h, gap),
       ...slice(right, x + lw + gap, y, w - lw - gap, h, gap),
     ];
   }
-  const lh = (h - gap) * share;
+  const lh = Math.min(h - gap - topR, Math.max(topL, (h - gap) * ratio));
   return [...slice(left, x, y, w, lh, gap), ...slice(right, x, y + lh + gap, w, h - lh - gap, gap)];
 };
 
@@ -117,16 +124,15 @@ const fit = () => {
   const main = document.querySelector("main");
   const gap = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.5;
   [...main.children].map((el) => Object.assign(el.style, { width: "max-content", height: "auto" }));
-  const cards = [...main.children].map((el) => ({
-    el,
-    weight: weight(el),
-    minW: Math.ceil(el.getBoundingClientRect().width),
-    minH: Math.ceil(el.getBoundingClientRect().height),
-  }));
+  const cards = [...main.children]
+    .map((el) => {
+      const { width, height } = el.getBoundingClientRect();
+      return { el, minW: Math.ceil(width), minH: Math.ceil(height), weight: width * height };
+    })
+    .toSorted((a, b) => b.weight - a.weight);
   slice(cards, 0, 0, innerWidth, innerHeight, gap).map(({ el, x, y, w, h }) =>
     Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }),
   );
-  globalThis.webkit?.messageHandlers.fit.postMessage([innerWidth, innerHeight]);
 };
 
 const onkey = (e) => {
