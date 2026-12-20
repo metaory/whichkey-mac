@@ -16,6 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      GIT_AUTHOR_NAME: github-actions[bot]
+      GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      GIT_COMMITTER_NAME: github-actions[bot]
+      GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -26,13 +30,15 @@ jobs:
         id: version
         run: |
           last=$(git tag -l 'v*' --sort=-v:refname | head -1)
-          v=${last:-v0.0.0}
-          echo "tag=${v%.*}.$((${v##*.} + 1))" >> "$GITHUB_OUTPUT"
+          v=${last#v}
+          v=${v:-0.0.0}
+          major=${v%%.*}
+          rest=${v#*.}
+          minor=${rest%%.*}
+          echo "tag=v${major}.$((minor + 1)).0" >> "$GITHUB_OUTPUT"
 
       - name: Create tag
         run: |
-          git config user.name github-actions[bot]
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git tag -a "$TAG" -m "$TAG"
           git push origin "$TAG"
         env:
@@ -49,17 +55,21 @@ jobs:
         env:
           URL: ${{ github.server_url }}/${{ github.repository }}/archive/refs/tags/${{ steps.version.outputs.tag }}.tar.gz
 
-      - name: Pin formula
-        run: |
-          sed -i -e '/^  \(url\|sha256\) /d' \
-            -e "/^  license /i\\  url \"$URL\"\n  sha256 \"$SHA\"" Formula/whichkey.rb
+      - name: Checkout tap
+        uses: actions/checkout@v7
+        with:
+          repository: metaory/homebrew-tap
+          ref: main
+          path: tap
+          ssh-key: ${{ secrets.TAP_SSH_KEY }}
+
+      - name: Pin tap formula
         env:
           URL: ${{ github.server_url }}/${{ github.repository }}/archive/refs/tags/${{ steps.version.outputs.tag }}.tar.gz
           SHA: ${{ steps.hash.outputs.sha }}
-
-      - name: Publish formula
-        run: |
-          git commit -am "whichkey $TAG [skip release]"
-          git push origin HEAD:master
-        env:
           TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          sed -i -e '/^  \(url\|sha256\) /d' \
+            -e "/^  license /i\\  url \"$URL\"\n  sha256 \"$SHA\"" tap/Formula/whichkey-mac.rb
+          git -C tap commit -am "whichkey-mac $TAG"
+          git -C tap push origin HEAD:main

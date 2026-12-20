@@ -6,27 +6,26 @@
 
 Press `⌘⌥/` to open a panel of shortcuts on this Mac. Press `Esc` or click outside the panel to close it.
 
-WhichKey lists shortcuts and never runs them. The first deck is daily bindings. Later decks list default macOS shortcuts. Bindings from [skhd](https://github.com/koekeishiya/skhd) and [yabai](https://github.com/koekeishiya/yabai) appear when those tools are installed.
+It lists daily bindings, default macOS shortcuts, and bindings from [skhd](https://github.com/koekeishiya/skhd) and [yabai](https://github.com/koekeishiya/yabai) when those tools are installed.
 
 ## Install
 
-macOS and [Homebrew](https://brew.sh/) are required. Install the Xcode Command Line Tools if they are missing:
+WhichKey needs macOS, [Homebrew](https://brew.sh/), and the Xcode Command Line Tools:
 
 ```sh
 xcode-select --install
 ```
 
 ```sh
-brew tap metaory/whichkey-mac https://github.com/metaory/whichkey-mac
-brew install metaory/whichkey-mac/whichkey
-brew services start whichkey
+brew install metaory/tap/whichkey-mac
+brew services start whichkey-mac
 ```
 
 WhichKey starts now and at login.
 
 ```sh
-brew services stop whichkey
-brew uninstall whichkey
+brew services stop whichkey-mac
+brew uninstall whichkey-mac
 ```
 
 ## Use
@@ -37,11 +36,9 @@ brew uninstall whichkey
 | `←` `→` | Previous or next deck   |
 | `Esc`   | Close the panel         |
 
-Clicking outside the panel also closes it.
-
-Later opens show the last sheet, then refresh. Reopen it after changing a shortcut if the refresh has not landed yet.
-
 Each row shows its source. A red `!` marks a shortcut that replaced another binding. Hover the row to see the earlier binding.
+
+Reopen the panel after you change a shortcut if the list has not refreshed yet.
 
 ## Develop
 
@@ -55,19 +52,11 @@ make clean    # Remove the generated WhichKey.app from the checkout
 make uninstall # Remove the installed app and its LaunchAgent
 ```
 
-`swiftc` compiles the Swift host. The web files are copied into the app bundle.
-
-- `keys.js`: modifier glyphs and built-in macOS shortcuts
-- `app.js`: source layers that turn the payload into rows
-- `view.js`: grouping, folding, and rendering
-- `style.css`: panel presentation
-- `main.swift`: hotkey, payload, and panel
-
-To change the toggle, edit `hotkey` at the top of `main.swift` and build again. The sheet lists that same combo.
+To change the toggle, edit `hotkey` at the top of `main.swift` and build again.
 
 Use one install method at a time. Stop the Homebrew service before `make run` or `make install`.
 
-To build from `master` with Homebrew, add `--HEAD` to `brew install`.
+To build from `master` with Homebrew, run `brew install --HEAD metaory/tap/whichkey-mac`.
 
 ## License
 
