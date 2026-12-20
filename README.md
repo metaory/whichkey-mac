@@ -1,5 +1,6 @@
 <div align="center">
-  <img src=".github/screenshot.jpg" alt="WhichKey showing keyboard shortcuts on macOS" height="80%" />
+  <img src=".github/screenshot-1.jpg" alt="WhichKey showing keyboard shortcuts on macOS" height="80%" />
+  <img src=".github/screenshot-2.jpg" alt="WhichKey showing keyboard shortcuts on macOS" height="80%" />
   <h1>WhichKey for macOS</h1>
   <p>Every shortcut on your Mac, one keypress away.</p>
 </div>
