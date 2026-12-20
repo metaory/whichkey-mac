@@ -9,6 +9,8 @@ Press `⌘⌥/` to open a panel of shortcuts on this Mac. Press `Esc` or click o
 
 It lists daily bindings, default macOS shortcuts, and bindings from [skhd](https://github.com/koekeishiya/skhd) and [yabai](https://github.com/koekeishiya/yabai) when those tools are installed.
 
+WhichKey reads the active `skhdrc` and `yabairc` files when it opens, so custom window focus, layout, resize, and Space bindings appear in the panel without maintaining a second shortcut list. Reopen the panel after editing the config to refresh the displayed shortcuts.
+
 ## Install
 
 WhichKey needs macOS, [Homebrew](https://brew.sh/), and the Xcode Command Line Tools:
