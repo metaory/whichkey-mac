@@ -9,7 +9,15 @@ Press `⌘⌥/` to open a panel of shortcuts on this Mac. Press `Esc` or click o
 
 It lists daily bindings, default macOS shortcuts, and bindings from [skhd](https://github.com/koekeishiya/skhd) and [yabai](https://github.com/koekeishiya/yabai) when those tools are installed.
 
-WhichKey reads the active `skhdrc` and `yabairc` files when it opens, so custom window focus, layout, resize, and Space bindings appear in the panel without maintaining a second shortcut list. Reopen the panel after editing the config to refresh the displayed shortcuts.
+## How keys are collected
+
+At runtime—not during installation—WhichKey gathers available keys on each launch and panel open:
+
+1. macOS system shortcuts and the user's menu key equivalents.
+2. skhd bindings, only when skhd and its config are available.
+3. yabai controls, only when yabai is installed; settings are read from its config and live state when available.
+
+Config lookup checks `$XDG_CONFIG_HOME`, then `~/.config`, then the home-directory config file. Missing tools or configs are skipped. Personal bindings stay on the user's machine; checked-in tables are generic macOS references. Reopen the panel to refresh after config edits.
 
 ## Install
 
