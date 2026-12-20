@@ -137,7 +137,7 @@ const fit = () => {
       return { el, minW: Math.ceil(width), minH: Math.ceil(height), weight: width * height };
     })
     .toSorted((a, b) => b.weight - a.weight);
-  slice(cards, 0, 0, main.clientWidth, main.clientHeight, gap).map(({ el, x, y, w, h }) =>
+  slice(cards, 0, 0, innerWidth, innerHeight, gap).map(({ el, x, y, w, h }) =>
     Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }),
   );
 };
